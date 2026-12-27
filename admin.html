@@ -258,6 +258,8 @@
     }).then(function (res) {
       if (res.status === 401) { showGate("المفتاح غلط. اكتبه تاني."); return; }
       if (!res.body || !res.body.ok) { alert("الحفظ مجابش نتيجة، جرب تاني."); if (btn) { btn.disabled = false; } load(); return; }
+      cache.forEach(function (b) { if (b.bookingId === bookingId) b.paid = !!paid; });
+      render();
       load();
     }).catch(function () { alert("مش قادر أوصل للسيرفر."); if (btn) { btn.disabled = false; } });
   }
