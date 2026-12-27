@@ -3,7 +3,7 @@
 
   var API_BASE = (function () {
     var h = location.hostname;
-    if (h.indexOf("github.io") !== -1) return "https://__API_HOST__";
+    if (h.indexOf("github.io") !== -1) return "https://raqi.hammadmoaz3.workers.dev";
     return "";
   })();
 
