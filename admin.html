@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08221b">
+<title>راقي | إدارة الحجوزات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .gate{max-width:440px;margin:60px auto;padding:0 16px}
+  .gate .card{padding:22px}
+  .gate h2{margin:0 0 6px;font-size:20px}
+  .gate p{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.7}
+  .gate input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);
+    background:rgba(255,255,255,.06);color:var(--txt);font-family:inherit;font-size:16px;direction:ltr;text-align:left}
+  .gate button{margin-top:12px;width:100%}
+  .adm{max-width:760px;margin:0 auto;padding:14px 14px 40px}
+  .tabs{display:flex;gap:8px;margin:0 0 12px}
+  .tabs button{flex:1;padding:11px 8px;border-radius:14px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--muted);font-family:inherit;font-size:14px;font-weight:700}
+  .tabs button.on{background:linear-gradient(145deg,#d8b56a,#b8954f);color:#0d2a22;border-color:transparent}
+  .bcard{padding:14px 16px;margin:0 0 10px;border-radius:16px;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02))}
+  .brow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px}
+  .bname{font-weight:800;font-size:16px}
+  .bpid{font-family:ui-monospace,monospace;font-size:12px;color:var(--gold);direction:ltr}
+  .bmeta{font-size:13px;color:var(--muted);line-height:1.9}
+  .bmeta b{color:var(--txt);font-weight:600}
+  .bfoot{display:flex;gap:8px;margin-top:10px}
+  .bfoot a,.bfoot button{flex:1;padding:10px;border-radius:12px;text-align:center;font-family:inherit;
+    font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--line)}
+  .bfoot a{color:var(--txt);background:rgba(255,255,255,.05)}
+  .bfoot button{color:#2a0b0b;background:var(--red);border-color:transparent}
+  .empty{text-align:center;color:var(--muted);padding:40px 0;font-size:14px}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+  .bar .cnt{font-size:13px;color:var(--muted)}
+  .bar .cnt b{color:var(--txt)}
+  .mini{padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:var(--txt);font-family:inherit;font-size:13px;font-weight:700}
+  .err{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">R</div>
+    <div class="brand-txt">
+      <strong style="font-size:20px">راقي</strong>
+      <p>إدارة الحجوزات</p>
+    </div>
+  </div>
+  <div class="live" id="live"><span></span><em style="font-style:normal">متصل</em></div>
+</header>
+
+<div id="gate" class="gate" hidden>
+  <div class="card">
+    <h2>دخول الإدارة</h2>
+    <p>اكتب المفتاح الإداري عشان تشوف كل الحجوزات و تلغي اللي تحبه. المفتاح بيتحفظ على الجهاز ده بس.</p>
+    <input id="keyInput" type="password" placeholder="المفتاح الإداري" autocomplete="current-password">
+    <button class="btn primary" id="enterBtn">دخول</button>
+    <div class="err" id="gateErr"></div>
+  </div>
+</div>
+
+<main id="panel" class="adm" hidden>
+  <div class="tabs">
+    <button id="tabToday" class="on">النهارده</button>
+    <button id="tabAll">كل الحجوزات</button>
+  </div>
+  <div class="bar">
+    <div class="cnt">عدد الحجوزات: <b id="cnt">0</b></div>
+    <div style="display:flex;gap:8px">
+      <a class="mini" href="index.html" style="text-decoration:none">صفحة الحجز</a>
+      <button class="mini" id="refreshBtn">تحديث</button>
+      <button class="mini" id="logoutBtn">خروج</button>
+    </div>
+  </div>
+  <div id="list"></div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var API_BASE = (function () {
+    var h = location.hostname;
+    if (h.indexOf("github.io") !== -1) return "https://raqi.hammadmoaz3.workers.dev";
+    return "";
+  })();
+  var KEY_STORE = "raqi_admin_key";
+  var PITCH_NAME = { kora: "ملعب كورة", badal: "ملعب بادل" };
+  var DAYS = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
+  var MONTHS = ["يناير", "فبراير", "مارس", "ابريل", "مايو", "يونيو", "يوليو", "اغسطس", "سبتمبر", "اكتوبر", "نوفمبر", "ديسمبر"];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var key = "";
+  var mode = "today";
+  var cache = [];
+
+  function cairoToday() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    } catch (e) {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function hourLabel(h) {
+    var hh = h % 12; if (hh === 0) hh = 12;
+    return hh + ":00 " + (h < 12 ? "ص" : "م");
+  }
+  function dateLabel(iso) {
+    var p = String(iso || "").split("-");
+    if (p.length !== 3) return iso;
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return DAYS[d.getDay()] + " " + Number(p[2]) + " " + MONTHS[Number(p[1]) - 1];
+  }
+  function setLive(ok) {
+    var el = $("live");
+    el.className = ok ? "live" : "live off";
+    el.lastElementChild.textContent = ok ? "متصل" : "مش متصل";
+  }
+
+  function showGate(msg) {
+    $("gate").hidden = false;
+    $("panel").hidden = true;
+    $("gateErr").textContent = msg || "";
+    setTimeout(function () { $("keyInput").focus(); }, 150);
+  }
+  function showPanel() {
+    $("gate").hidden = true;
+    $("panel").hidden = false;
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ "x-admin-key": key }, opts.headers || {});
+    return fetch(API_BASE + path, opts).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: "server" }; }).then(function (b) {
+        return { status: r.status, body: b };
+      });
+    });
+  }
+
+  function load() {
+    var q = mode === "today" ? "?date=" + cairoToday() : "";
+    return api("/api/bookings" + q).then(function (res) {
+      if (res.status === 401) {
+        key = ""; localStorage.removeItem(KEY_STORE);
+        showGate("المفتاح غلط أو انتهى. اكتبه تاني.");
+        return;
+      }
+      if (!res.body || !res.body.ok) { setLive(false); return; }
+      setLive(true);
+      cache = res.body.bookings || [];
+      render();
+    }).catch(function () { setLive(false); });
+  }
+
+  function render() {
+    $("cnt").textContent = cache.length;
+    if (!cache.length) {
+      $("list").innerHTML = '<div class="empty">مفيش حجوزات ' + (mode === "today" ? "النهارده" : "لسه") + '.</div>';
+      return;
+    }
+    $("list").innerHTML = cache.map(function (b) {
+      var from = b.hours[0], to = b.hours[b.hours.length - 1] + 1;
+      return '<div class="bcard">' +
+        '<div class="brow"><div class="bname">' + esc(b.name) + '</div>' +
+        '<div class="bpid">' + esc(b.playerId) + '</div></div>' +
+        '<div class="bmeta">' +
+        'الملعب: <b>' + esc(PITCH_NAME[b.pitch] || b.pitch) + '</b><br>' +
+        'اليوم: <b>' + esc(dateLabel(b.date)) + '</b><br>' +
+        'المعاد: <b>' + hourLabel(from) + ' — ' + hourLabel(to) + '</b> (' + b.hours.length + ' ساعة)<br>' +
+        'الموبايل: <b dir="ltr">' + esc(b.phone) + '</b>' +
+        '</div>' +
+        '<div class="bfoot">' +
+        '<a href="tel:' + esc(b.phone) + '">اتصل</a>' +
+        '<button data-cancel="' + esc(b.bookingId) + '">إلغاء الحجز</button>' +
+        '</div></div>';
+    }).join("");
+  }
+
+  function cancel(bookingId) {
+    if (!confirm("تلغي الحجز ده؟")) return;
+    api("/api/cancel", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ bookingId: bookingId })
+    }).then(function (res) {
+      if (res.status === 401) { showGate("المفتاح غلط. اكتبه تاني."); return; }
+      if (!res.body || !res.body.ok) { alert("الإلغاء مجابش نتيجة، جرب تاني."); return; }
+      load();
+    }).catch(function () { alert("مش قادر أوصل للسيرفر."); });
+  }
+
+  $("enterBtn").addEventListener("click", function () {
+    var v = $("keyInput").value.trim();
+    if (!v) { $("gateErr").textContent = "اكتب المفتاح الأول."; return; }
+    key = v;
+    api("/api/bookings").then(function (res) {
+      if (res.status === 401) { $("gateErr").textContent = "المفتاح غلط."; key = ""; return; }
+      if (!res.body || !res.body.ok) { $("gateErr").textContent = "حصلت مشكلة في الاتصال."; return; }
+      localStorage.setItem(KEY_STORE, key);
+      showPanel();
+      cache = res.body.bookings || [];
+      render();
+    }).catch(function () { $("gateErr").textContent = "مش قادر أوصل للسيرفر."; });
+  });
+  $("keyInput").addEventListener("keydown", function (e) { if (e.key === "Enter") $("enterBtn").click(); });
+
+  $("refreshBtn").addEventListener("click", load);
+  $("logoutBtn").addEventListener("click", function () {
+    key = ""; localStorage.removeItem(KEY_STORE); cache = []; showGate("");
+  });
+  $("tabToday").addEventListener("click", function () {
+    mode = "today"; $("tabToday").classList.add("on"); $("tabAll").classList.remove("on"); load();
+  });
+  $("tabAll").addEventListener("click", function () {
+    mode = "all"; $("tabAll").classList.add("on"); $("tabToday").classList.remove("on"); load();
+  });
+  $("list").addEventListener("click", function (e) {
+    var id = e.target && e.target.getAttribute && e.target.getAttribute("data-cancel");
+    if (id) cancel(id);
+  });
+
+  var saved = localStorage.getItem(KEY_STORE);
+  if (saved) { key = saved; showPanel(); load(); } else { showGate(""); }
+  setInterval(function () { if (key && !document.hidden) load(); }, 60000);
+})();
+</script>
+</body>
+</html>
