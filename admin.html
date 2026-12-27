@@ -35,6 +35,15 @@
     font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--line)}
   .bfoot a{color:var(--txt);background:rgba(255,255,255,.05)}
   .bfoot button{color:#2a0b0b;background:var(--red);border-color:transparent}
+  .bcard.paid{border-color:rgba(70,200,140,.55);box-shadow:0 0 0 1px rgba(70,200,140,.18) inset}
+  .paybar{display:flex;align-items:center;gap:10px;margin-top:12px;padding:9px 12px;border-radius:12px;
+    background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .paybar.paid{background:rgba(70,200,140,.14);border-color:rgba(70,200,140,.5)}
+  .paybar .paystate{flex:1;font-size:13px;font-weight:800;color:#ffb1ab}
+  .paybar.paid .paystate{color:#7ee2b4}
+  .paybar button{padding:8px 14px;border-radius:10px;font-family:inherit;font-size:13px;font-weight:800;
+    border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt);cursor:pointer}
+  .paybar.paid button{background:rgba(255,255,255,.08)}
   .empty{text-align:center;color:var(--muted);padding:40px 0;font-size:14px}
   .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
   .bar .cnt{font-size:13px;color:var(--muted)}
@@ -173,7 +182,7 @@
     }
     $("list").innerHTML = cache.map(function (b) {
       var from = b.hours[0], to = b.hours[b.hours.length - 1] + 1;
-      return '<div class="bcard">' +
+      return '<div class="bcard' + (b.paid ? ' paid' : '') + '">' +
         '<div class="brow"><div class="bname">' + esc(b.name) + '</div>' +
         '<div class="bpid">' + esc(b.playerId) + '</div></div>' +
         '<div class="bmeta">' +
@@ -181,6 +190,11 @@
         'اليوم: <b>' + esc(dateLabel(b.date)) + '</b><br>' +
         'المعاد: <b>' + hourLabel(from) + ' — ' + hourLabel(to) + '</b> (' + b.hours.length + ' ساعة)<br>' +
         'الموبايل: <b dir="ltr">' + esc(b.phone) + '</b>' +
+        '</div>' +
+        '<div class="paybar' + (b.paid ? ' paid' : '') + '">' +
+        '<div class="paystate">' + (b.paid ? '✓ تم الدفع' : 'لم يتم الدفع') + '</div>' +
+        '<button data-paid="' + esc(b.bookingId) + '" data-value="' + (b.paid ? '0' : '1') + '">' +
+        (b.paid ? 'إلغاء علامة الدفع' : 'علّم كمدفوع') + '</button>' +
         '</div>' +
         '<div class="bfoot">' +
         '<a href="tel:' + esc(b.phone) + '">اتصل</a>' +
@@ -227,9 +241,26 @@
     mode = "all"; $("tabAll").classList.add("on"); $("tabToday").classList.remove("on"); load();
   });
   $("list").addEventListener("click", function (e) {
-    var id = e.target && e.target.getAttribute && e.target.getAttribute("data-cancel");
-    if (id) cancel(id);
+    var t = e.target;
+    if (!t || !t.getAttribute) return;
+    var id = t.getAttribute("data-cancel");
+    if (id) { cancel(id); return; }
+    var pid = t.getAttribute("data-paid");
+    if (pid) setPaid(pid, t.getAttribute("data-value") === "1", t);
   });
+
+  function setPaid(bookingId, paid, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = "بيتحفظ..."; }
+    api("/api/paid", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ bookingId: bookingId, paid: paid })
+    }).then(function (res) {
+      if (res.status === 401) { showGate("المفتاح غلط. اكتبه تاني."); return; }
+      if (!res.body || !res.body.ok) { alert("الحفظ مجابش نتيجة، جرب تاني."); if (btn) { btn.disabled = false; } load(); return; }
+      load();
+    }).catch(function () { alert("مش قادر أوصل للسيرفر."); if (btn) { btn.disabled = false; } });
+  }
 
   var saved = localStorage.getItem(KEY_STORE);
   if (saved) { key = saved; showPanel(); load(); } else { showGate(""); }
