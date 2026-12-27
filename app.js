@@ -154,6 +154,8 @@
 
   /* ---------- api ---------- */
   function api(path, opts) {
+    opts = opts || {};
+    if (!opts.cache) opts.cache = "no-store";
     return fetch(API_BASE + path, opts).then(function (r) {
       return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; })
         .catch(function () { return { ok: false, status: r.status, body: {} }; });
@@ -161,7 +163,7 @@
   }
 
   function fetchSlots() {
-    var url = "/api/slots?pitch=" + encodeURIComponent(state.pitch) + "&date=" + encodeURIComponent(state.date);
+    var url = "/api/slots?pitch=" + encodeURIComponent(state.pitch) + "&date=" + encodeURIComponent(state.date) + "&_=" + Date.now();
     return api(url).then(function (r) {
       if (!r.ok || !r.body || !r.body.ok) { $("liveDot").classList.add("off"); return; }
       $("liveDot").classList.remove("off");
@@ -269,4 +271,6 @@
   renderSlots();
   fetchSlots();
   setInterval(function () { if (!document.hidden) fetchSlots(); }, 25000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) fetchSlots(); });
+  window.addEventListener("pageshow", function () { fetchSlots(); });
 })();
